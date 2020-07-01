@@ -17,8 +17,8 @@ To create a scraper, do the following:
         - If you are scraping another data source please create a directory in `src/cmdc_tools/datasets` that represents your data source. See the other directory names in the `datasets` directory for examples. Create an `__init__.py` file in your new directory
     - [ ] Create the python file: it doesn't matter too much what your file name is called. We've either put code directly in the `__init__.py` file or in a file named `data.py`
 - [ ] Create a class for your scraper
-    - [ ] Determine the subclass you should use. The file `src/cmdc_tools/datasets/base.py` has two main classes:
-        1. `DatasetBaseNoDate`: use this subclass if your scraper is getting whatever data is avaialable when the scraper runs.
+    - [ ] Determine the parent class you should use. The file `src/cmdc_tools/datasets/base.py` has two main classes:
+        1. `DatasetBaseNoDate`: use this parent class if your scraper is getting whatever data is avaialable when the scraper runs.
         2. `DatasetBaseNeedsDate`: use this parent class if your scraper can obtain data as of a date in the past. For example, if you are downloading files from a government website and the files have dates
     - [ ] Fill in class level attributes:
         - `source: str` -- A url to the source's website
@@ -40,3 +40,97 @@ To create a scraper, do the following:
 - [ ] Make sure tests pass. At the root of the repository run the following:
     - `black src`
     - `pytest src`
+
+**Other Notes**
+
+- If you are scraping an ArcGIS dashboard, please use the `ArcGIS` class found in `src/cmdc_tools/datasets/official/base.py` as a parent class. Please use the methods on that class when writing your `get` method. NOTE that usage of this class requires setting some more class level attributes
+- If you are adding an entirely new datasource, we will have to create PostgreSQL table(s) to store the data. Please work with the core team to do this.
+
+### Example
+
+Let's see an example scraper
+
+Here is the source (as of 2020-07-01) for the Pennsylvania scraper:
+
+```python
+import textwrap
+import pandas as pd
+import us
+
+# Parent classes
+from ...base import DatasetBaseNoDate
+from ..base import ArcGIS
+
+
+# class name is `Pennsylvania` indicating geography for scraper
+class Pennsylvania(DatasetBaseNoDate, ArcGIS):
+    # Using ArcGIS , so need to set this class attribute
+    ARCGIS_ID = "xtuWQvb2YQnp0z3F"
+
+    # Other required class level attributes as described above
+    source = (
+        "https://www.arcgis.com/apps/opsdashboard/"
+        "index.html#/85054b06472e4208b02285b8557f24cf"
+    )
+    state_fips = int(us.states.lookup("Pennsylvania").fips)
+    has_fips: bool = False
+
+    def get(self):
+        # Using `ArcGIS` parent class method to get data
+        df = self.get_all_sheet_to_df(
+            service="County_Case_Data_Public", sheet=0, srvid=2
+        )
+
+        # dict to have columns match the schema -- see note about `covid_us` endpoint above
+        column_map = {
+            "COUNTY_NAM": "county",
+            "Cases": "cases_total",
+            "Deaths": "deaths_total",
+            "AvailableBedsAdultICU": "available_icu_beds",
+            "AvailableBedsMedSurg": "available_other_beds",
+            "AvailableBedsPICU": "available_picu_beds",
+            "COVID19Hospitalized": "hospital_beds_in_use_covid_confirmed",
+            "TotalVents": "ventilators_capacity_count",
+            "VentsInUse": "ventilators_in_use_any",
+            "COVID19onVents": "ventilators_in_use_covid_confirmed",
+        }
+        renamed = df.rename(columns=column_map)
+
+        # the column we used was non-covid, need to add covid to get total
+        renamed["ventilators_in_use_any"] += renamed[
+            "ventilators_in_use_covid_confirmed"
+        ]
+
+        renamed = renamed.loc[:, list(column_map.values())]
+        # reshape from wide to long form
+        out = renamed.melt(
+            id_vars=["county"], var_name="variable_name", value_name="value"
+        )
+
+        # add the `dt` and `vintage` columns
+        dt = pd.Timestamp.utcnow().normalize()
+        return out.assign(dt=dt, vintage=dt)
+```
+
+This code is in the file `src/cmdc_tools/datasets/official/PA/data.py`
+
+The `Pennsylvania` class is added to the following namespace files:
+
+```python
+# src/cmdc_tools/datasets/official/PA/__init__.py
+from .data import Pennsylvania
+```
+
+```python
+# src/cmdc_tools/datasets/official/__init__.py
+from .PA import Pennsylvania
+```
+
+```python
+# src/cmdc_tools/datasets/__init__.py
+from .official import (
+    # many other scrapers
+    Pennsylvania,
+    # even more scrapers
+)
+```
