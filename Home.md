@@ -4,6 +4,21 @@ This hosts the developer documentation.
 
 Start here if you'd like to contribute to the project -- we'd love to have you!
 
+## Developer setup
+
+To set up your system for contributing to the project, we recommend the following
+
+- Follow the instructions in the README for installing python
+- Install docker
+- Get the docker container for the project:
+    - If you made changes to any file(s) in db/schema run the following from project root: `docker build -t valorumdata/cmdc-tools-pg:latest db`
+    - Otherwise, grab the latest from docker hub: `docker pull valorumdata/cmdc-tools-pg:latest`
+- Start a docker container for the postgres instance: `docker run  --name cmdc-tools-pg -e POSTGRES_PASSWORD=password -p 5432:5432 valorumdata/cmdc-tools-pg:latest`
+
+Then you can make edits to your scraper, suppose it is named XYZ
+
+Then do the following to run only the tests for the scraper you are developing: `PG_CONN_STR="postgresql://postgres:password@localhost:5432" pytest -v -k XYZ`
+    
 ## Creating a scraper
 
 Let's talk about scrapers
