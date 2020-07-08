@@ -11,8 +11,8 @@ To set up your system for contributing to the project, we recommend the followin
 - Follow the instructions in the README for installing python
 - Install docker
 - Get the docker container for the project:
-    - If you made changes to any file(s) in db/schema run the following from project root: `docker build -t valorumdata/cmdc-tools-pg:latest db`
-    - Otherwise, grab the latest from docker hub: `docker pull valorumdata/cmdc-tools-pg:latest` (**NOTE**: you need to do this, stop and remove the container, and start it over again **EACH** time you change one of the schema files)
+    - If you made changes to any file(s) in db/schema run the following from project root: `docker build -t valorumdata/cmdc-tools-pg:latest db` (**NOTE**: you need to do this, stop and remove the container, and start it over again **EACH** time you change one of the schema files)
+    - Otherwise, grab the latest from docker hub: `docker pull valorumdata/cmdc-tools-pg:latest` 
 - Start a docker container for the postgres instance: `docker run  --name cmdc-tools-pg -e POSTGRES_PASSWORD=password -p 5432:5432 valorumdata/cmdc-tools-pg:latest`
 
 Then you can make edits to your scraper, suppose it is named XYZ
